@@ -1,0 +1,13 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import * as C from '../js/calc.js'; import { nearest } from '../js/art.js';
+const now = +new Date(2026, 11, 26, 15), S = (d, g, h = 12) => ({ kind: 'sessao', g, at: +new Date(2026, 11, d, h) }), B = (d, g, price) => ({ kind: 'compra', g, price, at: +new Date(2026, 11, d, 10) });
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} != ${b}`);
+test('parseNum aceita formato brasileiro', () => { assert.equal(C.parseNum('1,5'), 1.5); assert.equal(C.parseNum('R$ 1.234,56'), 1234.56); assert.equal(C.parseNum('2.5'), 2.5); assert.ok(Number.isNaN(C.parseNum(''))); });
+test('ano: 7 por semana = 365 becks', () => { const y = C.year({ perWeek: 7, g: 1, price: 10 }); near(y.becks, 365); near(y.cost, 3650); near(y.meters, 40.15); });
+test('preço médio é ponderado e cai no padrão sem compras', () => { near(C.avgPrice([B(1, 10, 100), B(2, 30, 100)], 9, now), 5); assert.equal(C.avgPrice([], 9, now), 9); });
+test('ritmo usa só os dias desde o primeiro registro', () => { const r = C.rhythm([S(25, 1), S(26, 2)], now); assert.equal(r.days, 2); near(r.perWeek, 7); near(r.g, 1.5); assert.ok(r.early); assert.equal(C.rhythm([], now), null); });
+test('ritmo limita a 30 dias', () => { const old = { kind: 'sessao', g: 5, at: +new Date(2026, 5, 1) }; const r = C.rhythm([old, S(26, 1)], now); assert.equal(r.days, 30); near(r.g, 1); });
+test('mês soma compras; estoque desconta uso', () => { const e = [B(1, 10, 50), S(2, 3), S(3, 1)]; assert.deepEqual(C.month(e, now), { spent: 50, bought: 10, count: 2 }); near(C.stock(e), 6); });
+test('série diária fecha com os registros', () => { const d = C.daily([S(26, 1), S(26, .5), S(20, 2)], 30, now); assert.equal(d.length, 30); near(d[29].g, 1.5); near(C.sum(d, x => x.g), 3.5); });
+test('maior intervalo conta o atual', () => near(C.longestGap([S(20, 1, 15), S(21, 1, 15)], now), 5 * C.DAY));
+test('marco mais próximo', () => { assert.equal(nearest(40).id, 'cristo'); assert.equal(nearest(400).id, 'eiffel'); assert.equal(nearest(.5).id, 'pessoa'); });
